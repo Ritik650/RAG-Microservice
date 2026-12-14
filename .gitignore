@@ -6,6 +6,7 @@ venv/
 .pytest_cache/
 .mypy_cache/
 qdrant_storage/
+qdrant_data/
 models/
 eval_results_local.json
 *.egg-info/

@@ -66,3 +66,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build Docker image
         run: docker build -t rag-microservice:${{ github.sha }} .
+      - name: Smoke-test the image (embedded Qdrant, seeded sample corpus)
+        run: |
+          docker run -d --name rag -p 8000:8000 rag-microservice:${{ github.sha }}
+          for i in $(seq 1 60); do
+            if curl -sf localhost:8000/healthz | grep -q '"seeding":false'; then break; fi
+            sleep 2
+          done
+          curl -sf localhost:8000/healthz
+          echo
+          curl -sf localhost:8000/ | grep -q "<title>DocRAG"
+          curl -sf -H 'Content-Type: application/json' \
+            -d '{"question":"What is reciprocal rank fusion?"}' localhost:8000/query \
+            | python -c "import json,sys; r=json.load(sys.stdin); print(r['citations'][0]['source']); assert r['citations']"
+      - name: Container logs
+        if: failure()
+        run: docker logs rag || true
