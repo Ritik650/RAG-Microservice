@@ -2,14 +2,15 @@
 
 Ingests sample_docs/ into Qdrant, runs the retrieval eval (dense vs hybrid vs
 hybrid+rerank) on eval/qa_set.jsonl, prints a comparison table, and exits non-zero
-if the hybrid_rerank configuration falls below the thresholds — this is what CI
+if the hybrid_rerank configuration (hybrid when RERANK_ENABLED=false) falls below
+the thresholds — this is what CI
 runs to fail the build on retrieval regressions.
 
 Usage:
     python eval/run_ragas.py [--corpus sample_docs] [--ragas] [--json out.json]
 
 Env:
-    QDRANT_URL (default http://localhost:6333)
+    QDRANT_URL  Qdrant server; unset runs Qdrant embedded (QDRANT_PATH=:memory: keeps it in RAM)
     GEMINI_API_KEY (only needed with --ragas)
 
 Thresholds (override via env):
@@ -32,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.config import Settings  # noqa: E402
 from app.embed.embedder import Embedder  # noqa: E402
+from app.embed.runtime import onnx_threads  # noqa: E402
 from app.embed.sparse import SparseEncoder  # noqa: E402
 from app.evaluation.runner import load_qa_set, run_retrieval_eval  # noqa: E402
 from app.ingest.pipeline import ingest_documents  # noqa: E402
@@ -103,7 +105,7 @@ async def run_ragas_eval(qa_items, embedder, sparse_encoder, store, reranker, se
         Dataset.from_dict(rows),
         metrics=[faithfulness, answer_relevancy, context_precision, context_recall],
         llm=ChatGoogleGenerativeAI(model=settings.llm_model),
-        embeddings=GoogleGenerativeAIEmbeddings(model="models/text-embedding-004"),
+        embeddings=GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-001"),
     )
     return {k: round(float(v), 4) for k, v in result.items()}
 
@@ -116,13 +118,15 @@ async def main() -> int:
     args = parser.parse_args()
 
     settings = Settings()
-    embedder = Embedder(settings.embed_model)
-    sparse_encoder = SparseEncoder(settings.sparse_model)
+    threads = onnx_threads(settings.onnx_threads)
+    embedder = Embedder(settings.embed_model, threads)
+    sparse_encoder = SparseEncoder(settings.sparse_model, threads)
     store = QdrantStore(settings)
-    reranker = CrossEncoderReranker(settings.rerank_model)
+    reranker = CrossEncoderReranker(settings.rerank_model, threads)
 
     docs = load_corpus(Path(args.corpus))
-    print(f"Ingesting {len(docs)} documents from {args.corpus}/ into {settings.qdrant_url} …")
+    where = settings.qdrant_url or f"embedded Qdrant ({settings.qdrant_path})"
+    print(f"Ingesting {len(docs)} documents from {args.corpus}/ into {where} …")
     ingested = await ingest_documents(docs, embedder, sparse_encoder, store, settings)
     print(f"Upserted {ingested['chunks_upserted']} chunks.")
 
@@ -133,7 +137,7 @@ async def main() -> int:
     print_table(results)
 
     failures = []
-    gated = results["modes"]["hybrid_rerank"]
+    gated = results["modes"].get("hybrid_rerank") or results["modes"]["hybrid"]
     recall_key = f"recall@{results['k']}"
     if gated[recall_key] < MIN_RECALL:
         failures.append(f"{recall_key}={gated[recall_key]} < {MIN_RECALL}")

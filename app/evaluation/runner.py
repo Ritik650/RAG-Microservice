@@ -17,13 +17,8 @@ import json
 import time
 from pathlib import Path
 
-from fastapi.concurrency import run_in_threadpool
-
 from app.evaluation.metrics import aggregate, ndcg_at_k, recall_at_k, reciprocal_rank
-from app.retrieve.dense import dense_search
-from app.retrieve.hybrid import hybrid_search
-
-MODES = ("dense", "hybrid", "hybrid_rerank")
+from app.retrieve.modes import available_modes, retrieve
 
 
 def load_qa_set(path: str | Path) -> list[dict]:
@@ -42,38 +37,23 @@ def _percentile(values: list[float], pct: float) -> float:
     return round(ordered[idx], 1)
 
 
-async def _retrieve(mode: str, question: str, deps, settings) -> list[dict]:
-    embedder, sparse_encoder, store, reranker = deps
-    if mode == "dense":
-        return await dense_search(question, embedder, store, settings.top_k)
-    candidates = await hybrid_search(
-        question,
-        embedder,
-        sparse_encoder,
-        store,
-        limit=max(settings.candidate_k, settings.top_k),
-        rrf_k=settings.rrf_k,
-    )
-    if mode == "hybrid_rerank":
-        return await run_in_threadpool(reranker.rerank, question, candidates, settings.top_k)
-    return candidates[: settings.top_k]
-
-
 async def run_retrieval_eval(
-    qa_items: list[dict], embedder, sparse_encoder, store, reranker, settings
+    qa_items: list[dict], embedder, sparse_encoder, store, reranker, settings, scope=None
 ) -> dict:
-    """Return {"k": top_k, "questions": n, "modes": {mode: {metrics..., latency...}}}."""
+    """Return {"k": top_k, "questions": n, "modes": {mode: {metrics..., latency...}}}.
+
+    ``scope`` limits retrieval to some workspaces (the API passes the shared corpus)."""
     deps = (embedder, sparse_encoder, store, reranker)
     k = settings.top_k
     results: dict = {"k": k, "questions": len(qa_items), "modes": {}}
 
-    for mode in MODES:
+    for mode in available_modes(settings):
         per_query: list[dict[str, float]] = []
         latencies: list[float] = []
         for item in qa_items:
             expected = set(item["sources"])
             start = time.perf_counter()
-            hits = await _retrieve(mode, item["question"], deps, settings)
+            hits = await retrieve(mode, item["question"], deps, settings, k, scope=scope)
             latencies.append((time.perf_counter() - start) * 1000)
             retrieved = [h["source"] for h in hits]
             per_query.append(

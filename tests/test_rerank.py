@@ -2,15 +2,15 @@ from app.rerank.cross_encoder import CrossEncoderReranker
 
 
 class FakeModel:
-    """Scores each passage by how many query words it contains."""
+    """Scores each passage by how many query words it contains (fastembed's interface)."""
 
-    def predict(self, pairs):
-        return [sum(w in text for w in question.split()) for question, text in pairs]
+    def rerank(self, query, documents):
+        return iter([sum(w in text for w in query.split()) for text in documents])
 
 
 def make_reranker():
     r = CrossEncoderReranker("fake-model")
-    r._model = FakeModel()  # bypass lazy load; no torch in tests
+    r._model = FakeModel()  # bypass lazy load; no model download in tests
     return r
 
 
