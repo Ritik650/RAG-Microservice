@@ -8,6 +8,10 @@ Upload documents (**PDF, Word, HTML, CSV, Markdown, plain text**) and ask questi
 
 The part that makes it more than a demo: a **retrieval-quality evaluation harness wired into CI as a regression test**. Every build measures recall@k, MRR and nDCG on a hand-labelled QA set for dense, hybrid and hybrid + rerank, and **fails if quality drops below threshold**.
 
+**Live demo: [rag-microservice-29fz.onrender.com](https://rag-microservice-29fz.onrender.com)**. Upload a file, ask about it, or run the evaluation. It runs on Render's free tier, so after 15 idle minutes it sleeps, and the first visit takes up to a minute to wake it. Reranking is off there to fit the 0.1-CPU instance (see [Deployment](#deployment)).
+
+![The web UI: an uploaded file answered with inline citations and source cards](docs/screenshot.png)
+
 **What you get**
 
 - **A web UI** at `/`: drag-and-drop uploads with per-file progress, a document library, streaming chat with clickable `[n]` citations and source cards, retrieval settings, and a button that runs the evaluation live.
@@ -185,7 +189,7 @@ pytest
 
 ## Deployment
 
-[`render.yaml`](render.yaml) is a Render Blueprint for a free web service that runs the Docker image: API and web UI, embedded Qdrant, and the sample corpus seeded at startup. In the Render dashboard choose **New → Blueprint**, pick this repository, and enter a `GEMINI_API_KEY` when asked. Pushes to `main` redeploy it.
+[`render.yaml`](render.yaml) is a Render Blueprint for a free web service that runs the Docker image: API and web UI, embedded Qdrant, and the sample corpus seeded at startup. In the Render dashboard choose **New → Blueprint**, pick this repository, and enter a `GEMINI_API_KEY` when asked. Pushes to `main` redeploy it. The [live demo](https://rag-microservice-29fz.onrender.com) is this Blueprint.
 
 The free instance has 0.1 CPU and 512 MB and sleeps after 15 idle minutes, so the Blueprint turns cross-encoder reranking off (hybrid retrieval stays on) and keeps uploads small. Its disk isn't persistent: uploaded files last until the service restarts. For persistence, set `QDRANT_URL` to a Qdrant Cloud free cluster. For reranking, use an instance with at least one full CPU and set `RERANK_ENABLED=true`.
 
