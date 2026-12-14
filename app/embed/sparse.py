@@ -9,15 +9,20 @@ from __future__ import annotations
 
 
 class SparseEncoder:
-    def __init__(self, model_name: str) -> None:
+    def __init__(self, model_name: str, threads: int | None = None) -> None:
         self.model_name = model_name
+        self.threads = threads  # None: onnxruntime's default
         self._model = None
 
     def _load(self):
         if self._model is None:
             from fastembed import SparseTextEmbedding
 
-            self._model = SparseTextEmbedding(self.model_name)
+            from app.embed.runtime import disable_thread_spinning
+
+            disable_thread_spinning()
+
+            self._model = SparseTextEmbedding(self.model_name, threads=self.threads)
         return self._model
 
     def encode_docs(self, texts: list[str]) -> list[tuple[list[int], list[float]]]:

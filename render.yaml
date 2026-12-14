@@ -1,0 +1,33 @@
+# Render Blueprint: one free web service running the Docker image (API + web UI,
+# embedded Qdrant, sample corpus seeded at startup). Create it from the Render
+# dashboard: New > Blueprint > this repository. Render asks for GEMINI_API_KEY.
+#
+# The free instance has 0.1 CPU and 512 MB, and it sleeps after 15 idle minutes, so:
+# - cross-encoder reranking is off (it would take ~30 s per question at 0.1 CPU;
+#   hybrid retrieval stays on). Turn it on with RERANK_ENABLED=true on a paid instance.
+# - uploads are kept small, since embedding runs on that 0.1 CPU too.
+# - the disk is not persistent: uploaded files last until the service restarts.
+services:
+  - type: web
+    name: rag-microservice
+    runtime: docker
+    plan: free
+    branch: main
+    autoDeploy: true
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SHARED_READ_ONLY
+        value: "true"
+      - key: RERANK_ENABLED
+        value: "false"
+      - key: ONNX_THREADS
+        value: "1"
+      - key: MAX_UPLOAD_MB
+        value: "5"
+      - key: MAX_CHUNKS_PER_WORKSPACE
+        value: "500"
+      - key: MAX_TOTAL_CHUNKS
+        value: "20000"

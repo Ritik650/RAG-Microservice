@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -18,12 +20,20 @@ class IngestResponse(BaseModel):
     documents: int
     chunks_upserted: int
     collection: str
+    workspace: str
 
 
 class QueryRequest(BaseModel):
-    question: str
-    top_k: int | None = Field(default=None, ge=1, le=50)
+    question: str = Field(..., min_length=1, max_length=2000)
+    top_k: int | None = Field(default=None, ge=1, le=20)
     stream: bool = False
+    mode: Literal["dense", "hybrid", "hybrid_rerank"] | None = Field(
+        default=None, description="Retrieval configuration; default hybrid_rerank "
+        "(or hybrid when RERANK_ENABLED=false)."
+    )
+    sources: list[str] | None = Field(
+        default=None, description="Only search these documents (by source name)."
+    )
 
 
 class Citation(BaseModel):
@@ -32,8 +42,25 @@ class Citation(BaseModel):
     chunk_index: int
     score: float
     snippet: str
+    shared: bool = False
 
 
 class QueryResponse(BaseModel):
     answer: str
     citations: list[Citation]
+    mode: str
+    notice: str | None = Field(
+        default=None, description="Set when no answer could be generated, e.g. no Gemini "
+        "key on the server; the citations are still the best-matching passages."
+    )
+
+
+class DocumentInfo(BaseModel):
+    source: str
+    chunks: int
+    shared: bool
+
+
+class DocumentList(BaseModel):
+    workspace: str
+    documents: list[DocumentInfo]

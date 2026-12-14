@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 qdrant_storage/
+qdrant_data/
 tests/
 .env
 .github/

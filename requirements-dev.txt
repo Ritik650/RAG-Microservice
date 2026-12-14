@@ -1,6 +1,6 @@
-# Lightweight test/lint environment: unit + integration tests use fakes, so the
-# heavy model stack (torch, fastembed, google-genai) is NOT required here.
-# For a full local run, install requirements.txt as well.
+# Lightweight test/lint environment: the tests use fakes for the models and Gemini, so
+# fastembed (ONNX models) and google-genai are NOT required here. The store tests run
+# against qdrant-client's embedded mode. For a full local run, install requirements.txt.
 fastapi>=0.115
 pydantic>=2.7
 pydantic-settings>=2.3

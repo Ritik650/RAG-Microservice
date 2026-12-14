@@ -6,6 +6,7 @@ this module (and running tests) does not require GEMINI_API_KEY or the SDK packa
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 
 NO_CONTEXT = "I couldn't find anything relevant in the indexed documents to answer that."
@@ -35,6 +36,15 @@ class GeminiGenerator:
     def __init__(self, settings) -> None:
         self.settings = settings
         self._client = None
+
+    @property
+    def available(self) -> bool:
+        """Whether a Gemini key is configured (in settings or the SDK's env vars)."""
+        return bool(
+            self.settings.gemini_api_key
+            or os.environ.get("GEMINI_API_KEY")
+            or os.environ.get("GOOGLE_API_KEY")
+        )
 
     @property
     def client(self):

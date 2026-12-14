@@ -16,14 +16,15 @@ async def hybrid_search(
     store,
     limit: int,
     rrf_k: int = 60,
+    scope=None,
 ) -> list[dict]:
     """Return up to ``limit`` fused candidates. ``score`` is the RRF score."""
     dense_vec = (await run_in_threadpool(embedder.encode, [question]))[0]
     indices, values = await run_in_threadpool(sparse_encoder.encode_query, question)
 
     dense_hits, sparse_hits = await asyncio.gather(
-        store.search_dense(dense_vec, limit),
-        store.search_sparse(indices, values, limit),
+        store.search_dense(dense_vec, limit, scope=scope),
+        store.search_sparse(indices, values, limit, scope=scope),
     )
 
     fused = rrf(
