@@ -468,7 +468,7 @@ body.dragging .drag-overlay { display: grid; }
 
     <div class="card">
       <h3>Retrieval quality on the labelled QA set</h3>
-      <p>22 questions with known source documents, asked in all three modes against the sample corpus. Your uploads don't affect it.</p>
+      <p>22 questions with known source documents, asked in <span id="eval-modes">all three modes</span> against the sample corpus. Your uploads don't affect it.</p>
       <button type="button" id="run-eval" class="btn">Run evaluation</button>
       <div id="eval-out" aria-live="polite"></div>
     </div>
@@ -478,7 +478,7 @@ body.dragging .drag-overlay { display: grid; }
       <ol class="steps">
         <li><span><strong>Parse and chunk</strong>Text is pulled from each file and split into ~800-character passages that overlap a little.</span></li>
         <li><span><strong>Embed twice</strong>Each passage gets a dense MiniLM vector for meaning and a sparse BM25 vector for exact words, stored in Qdrant.</span></li>
-        <li><span><strong>Retrieve and rerank</strong>Both searches run; Reciprocal Rank Fusion merges them, and a cross-encoder re-scores the top 20.</span></li>
+        <li><span id="step-retrieve"><strong>Retrieve and rerank</strong>Both searches run; Reciprocal Rank Fusion merges them, and a cross-encoder re-scores the top 20.</span></li>
         <li><span><strong>Answer with citations</strong>Gemini writes an answer from the top passages only and marks each claim with its source [n].</span></li>
       </ol>
     </div>
@@ -1095,6 +1095,14 @@ function renderModes() {
   }, m.label)));
   $("#mode-help").textContent = MODES[S.mode].help;
   $("#hint-mode").textContent = MODES[S.mode].short;
+  // Describe what this server actually does: reranking can be switched off.
+  $("#eval-modes").textContent = evalModesText(rerankOn);
+  $("#step-retrieve").replaceChildren(...(rerankOn
+    ? [h("strong", null, "Retrieve and rerank"), "Both searches run; Reciprocal Rank Fusion merges them, and a cross-encoder re-scores the top 20."]
+    : [h("strong", null, "Retrieve and fuse"), "Both searches run and Reciprocal Rank Fusion merges them. Cross-encoder reranking is turned off on this server."]));
+}
+function evalModesText(rerankOn) {
+  return rerankOn ? "all three modes" : "dense and hybrid modes";
 }
 function renderK() {
   $("#k").value = S.k;
@@ -1111,7 +1119,7 @@ async function runEval() {
   const out = $("#eval-out");
   btn.disabled = true;
   btn.textContent = "Running…";
-  out.replaceChildren(h("p", { class: "eval-note" }, "Asking each question in all three modes. This takes a few seconds."));
+  out.replaceChildren(h("p", { class: "eval-note" }, `Asking each question in ${evalModesText(!S.health || Boolean(S.health.rerank_model))}. This takes a few seconds.`));
   try {
     const res = await api("/eval", { method: "POST" });
     out.replaceChildren(evalTable(res));
